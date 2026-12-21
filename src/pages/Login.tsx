@@ -31,7 +31,7 @@ const FEATURES: { icon: LucideIcon; title: string; detail: string }[] = [
 ];
 
 export default function LoginPage() {
-  const { admin, checking, login } = useAdminAuth();
+  const { admin, checking, login, completeTwoFactor } = useAdminAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,6 +40,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [challengeToken, setChallengeToken] = useState('');
+  const [code, setCode] = useState('');
 
   if (!checking && admin) {
     return <Navigate to="/" replace />;
@@ -71,12 +73,36 @@ export default function LoginPage() {
     }
     setSubmitting(true);
     try {
-      const operator = await login(email.trim(), password);
+      const result = await login(email.trim(), password);
+      if ('twoFactorRequired' in result) {
+        setChallengeToken(result.challengeToken);
+        setCode('');
+        return;
+      }
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from && from !== '/login' ? from : '/', { replace: true });
-      void operator;
     } catch (err) {
       setError(errorMessage(err) || 'Unable to sign in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTwoFactor = async (event: FormEvent) => {
+    event.preventDefault();
+    if (submitting) return;
+    setError('');
+    if (!code.trim()) {
+      setError('Enter the 6-digit code or a recovery code.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await completeTwoFactor(challengeToken, code.trim());
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from !== '/login' ? from : '/', { replace: true });
+    } catch (err) {
+      setError(errorMessage(err) || 'That code is not valid. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -172,6 +198,45 @@ export default function LoginPage() {
               Sign in with your Vouch operator account to open the console.
             </p>
 
+            {challengeToken ? (
+              <form onSubmit={handleTwoFactor} className="mt-8 space-y-4" noValidate>
+                <div>
+                  <label htmlFor="admin-2fa" className="label">
+                    Security code or recovery code
+                  </label>
+                  <input
+                    id="admin-2fa"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    placeholder="123456"
+                    autoComplete="one-time-code"
+                    className="input h-12"
+                    disabled={submitting}
+                    autoFocus
+                  />
+                  <p className="mt-2 text-[11.5px] font-medium leading-relaxed text-muted">
+                    Open your authenticator app and enter the 6-digit code. Each recovery code works once.
+                  </p>
+                </div>
+
+                {error ? (
+                  <div aria-live="polite">
+                    <InlineNote tone="coral">{error}</InlineNote>
+                  </div>
+                ) : null}
+
+                <Button type="submit" variant="lime" size="lg" loading={submitting} className="w-full">
+                  {submitting ? 'Checking code...' : 'Verify and sign in'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => { setChallengeToken(''); setCode(''); setError(''); }}
+                  className="w-full text-center text-[11.5px] font-bold text-muted transition hover:text-fg"
+                >
+                  Use a different operator account
+                </button>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
               <div>
                 <label htmlFor="admin-email" className="label">
@@ -232,6 +297,7 @@ export default function LoginPage() {
                 {submitting ? 'Signing in...' : 'Open operations console'}
               </Button>
             </form>
+            )}
 
             <div className="mt-6 flex items-start gap-2.5 rounded-[6px] border border-line bg-[var(--input-bg)] px-3.5 py-3">
               <ShieldCheck size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />

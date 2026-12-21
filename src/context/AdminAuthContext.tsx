@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, isAbortError } from '../lib/api';
-import type { Admin } from '../lib/types';
+import type { Admin, AdminLoginResult } from '../lib/types';
 
 interface AdminAuthContextValue {
   admin: Admin | null;
   checking: boolean;
-  login: (email: string, password: string) => Promise<Admin>;
+  login: (email: string, password: string) => Promise<AdminLoginResult>;
+  completeTwoFactor: (challengeToken: string, code: string) => Promise<Admin>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -37,10 +38,23 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('vouch-admin-unauthorized', onUnauthorized);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const data = await api<{ admin: Admin }>('/api/admin/auth/login', {
+  const login = useCallback(async (email: string, password: string): Promise<AdminLoginResult> => {
+    const data = await api<AdminLoginResult>('/api/admin/auth/login', {
       method: 'POST',
       body: { email, password },
+      skipAuthEvent: true,
+    });
+    if (!('twoFactorRequired' in data)) {
+      setAdmin(data.admin);
+      setChecking(false);
+    }
+    return data;
+  }, []);
+
+  const completeTwoFactor = useCallback(async (challengeToken: string, code: string): Promise<Admin> => {
+    const data = await api<{ admin: Admin }>('/api/auth/login/2fa', {
+      method: 'POST',
+      body: { challengeToken, code },
       skipAuthEvent: true,
     });
     setAdmin(data.admin);
@@ -58,8 +72,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ admin, checking, login, logout, refresh }),
-    [admin, checking, login, logout, refresh]
+    () => ({ admin, checking, login, completeTwoFactor, logout, refresh }),
+    [admin, checking, login, completeTwoFactor, logout, refresh]
   );
 
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;

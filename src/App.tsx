@@ -1,16 +1,23 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AdminShell } from './components/AdminShell';
 import { useAdminAuth } from './context/AdminAuthContext';
-import AuditPage from './pages/Audit';
-import LendersPage from './pages/Lenders';
-import LoginPage from './pages/Login';
-import NotFoundPage from './pages/NotFound';
-import OffersPage from './pages/Offers';
-import OverviewPage from './pages/Overview';
-import RequestDetailPage from './pages/RequestDetail';
-import RequestsPage from './pages/Requests';
-import SettingsPage from './pages/Settings';
-import UsersPage from './pages/Users';
+
+const AuditPage = lazy(() => import('./pages/Audit'));
+const DisputesPage = lazy(() => import('./pages/Disputes'));
+const GrowthPage = lazy(() => import('./pages/Growth'));
+const LendersPage = lazy(() => import('./pages/Lenders'));
+const LoginPage = lazy(() => import('./pages/Login'));
+const NotFoundPage = lazy(() => import('./pages/NotFound'));
+const OffersPage = lazy(() => import('./pages/Offers'));
+const OverviewPage = lazy(() => import('./pages/Overview'));
+const PrivacyPage = lazy(() => import('./pages/Privacy'));
+const ReliabilityPage = lazy(() => import('./pages/Reliability'));
+const RequestDetailPage = lazy(() => import('./pages/RequestDetail'));
+const RequestsPage = lazy(() => import('./pages/Requests'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
+const UsersPage = lazy(() => import('./pages/Users'));
+const VerificationPage = lazy(() => import('./pages/Verification'));
 
 function ConsoleLoading() {
   return (
@@ -40,19 +47,26 @@ function ProtectedConsole() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route element={<ProtectedConsole />}>
-        <Route path="/" element={<OverviewPage />} />
-        <Route path="/requests" element={<RequestsPage />} />
-        <Route path="/requests/:id" element={<RequestDetailPage />} />
-        <Route path="/offers" element={<OffersPage />} />
-        <Route path="/lenders" element={<LendersPage />} />
-        <Route path="/users" element={<UsersPage />} />
-        <Route path="/audit" element={<AuditPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<ConsoleLoading />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<ProtectedConsole />}>
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/requests" element={<RequestsPage />} />
+          <Route path="/requests/:id" element={<RequestDetailPage />} />
+          <Route path="/offers" element={<OffersPage />} />
+          <Route path="/lenders" element={<LendersPage />} />
+          <Route path="/verification" element={<VerificationPage />} />
+          <Route path="/disputes" element={<DisputesPage />} />
+          <Route path="/growth" element={<GrowthPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/reliability" element={<ReliabilityPage />} />
+          <Route path="/users" element={<UsersPage />} />
+          <Route path="/audit" element={<AuditPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }

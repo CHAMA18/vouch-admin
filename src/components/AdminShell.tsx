@@ -2,17 +2,22 @@ import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Activity,
   ArrowUpRight,
+  BadgeCheck,
   Building2,
   FileText,
   HandCoins,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   ScrollText,
   Settings,
   Sun,
+  Trash2,
+  TrendingUp,
   Users,
   X,
 } from 'lucide-react';
@@ -33,12 +38,17 @@ const NAV_GROUPS = [
       { to: '/requests', label: 'Requests', icon: FileText },
       { to: '/offers', label: 'Proposals', icon: HandCoins },
       { to: '/lenders', label: 'Lending institutions', icon: Building2 },
+      { to: '/verification', label: 'Verification', icon: BadgeCheck },
       { to: '/users', label: 'Users', icon: Users },
+      { to: '/disputes', label: 'Disputes', icon: MessageSquare },
+      { to: '/growth', label: 'Growth funnel', icon: TrendingUp },
     ],
   },
   {
     label: 'Governance',
     items: [
+      { to: '/privacy', label: 'Privacy requests', icon: Trash2 },
+      { to: '/reliability', label: 'Reliability', icon: Activity },
       { to: '/audit', label: 'Audit trail', icon: ScrollText },
       { to: '/settings', label: 'Settings', icon: Settings },
     ],
@@ -51,7 +61,12 @@ function sectionLabel(pathname: string): string {
   if (pathname.startsWith('/requests')) return 'Requests';
   if (pathname.startsWith('/offers')) return 'Proposals';
   if (pathname.startsWith('/lenders')) return 'Lending institutions';
+  if (pathname.startsWith('/verification')) return 'Lender verification';
   if (pathname.startsWith('/users')) return 'Users';
+  if (pathname.startsWith('/disputes')) return 'Disputes';
+  if (pathname.startsWith('/growth')) return 'Growth funnel';
+  if (pathname.startsWith('/privacy')) return 'Privacy requests';
+  if (pathname.startsWith('/reliability')) return 'Reliability';
   if (pathname.startsWith('/audit')) return 'Audit trail';
   if (pathname.startsWith('/settings')) return 'Settings';
   return 'Operations';
@@ -220,6 +235,7 @@ export function AdminShell() {
 
   return (
     <div className="admin-canvas">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-full focus:bg-lime focus:px-4 focus:py-2.5 focus:text-[13px] focus:font-extrabold focus:text-ink">Skip to main content</a>
       <aside className="sidebar-surface fixed inset-y-0 left-0 z-40 hidden w-[256px] flex-col border-r border-white/[0.07] lg:flex">
         <SidebarContent />
       </aside>
@@ -295,7 +311,7 @@ export function AdminShell() {
           </div>
         </header>
 
-        <main className="relative mx-auto w-full max-w-[1480px] flex-1 px-4 pb-16 pt-5 sm:px-6 sm:pt-7 lg:px-8">
+        <main id="main-content" tabIndex={-1} className="relative mx-auto w-full max-w-[1480px] flex-1 px-4 pb-16 pt-5 outline-none sm:px-6 sm:pt-7 lg:px-8">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 8 }}
