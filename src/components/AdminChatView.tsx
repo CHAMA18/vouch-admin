@@ -14,6 +14,7 @@ interface AdminChatMessage {
   id: number;
   senderRole: 'borrower' | 'lender';
   body: string;
+  encrypted?: boolean;
   createdAt: string;
   document?: { id: number; title: string; kind: string } | null;
 }
@@ -80,12 +81,16 @@ export function AdminChatView({ requestId }: { requestId: number }) {
               {message.senderRole === 'borrower' ? 'Borrower' : 'Lender'} · {dateTime(message.createdAt)}
             </p>
             {message.document ? <p className="mt-1 text-[11.5px] font-bold text-muted">Document: {message.document.title}</p> : null}
-            {message.body ? <p className="mt-1 whitespace-pre-wrap break-words text-[12px] font-medium leading-relaxed text-fg">{message.body}</p> : null}
+            {message.encrypted ? (
+              <p className="mt-1 flex items-center gap-1.5 text-[11.5px] font-bold text-muted"><Lock size={11} /> End-to-end encrypted message · only the borrower and lender can read it</p>
+            ) : message.body ? (
+              <p className="mt-1 whitespace-pre-wrap break-words text-[12px] font-medium leading-relaxed text-fg">{message.body}</p>
+            ) : null}
           </div>
         ))}
       </div>
       <p className="border-t border-line px-4 py-2.5 text-[10.5px] font-medium text-faint">
-        Operators can read chat but cannot send messages. Opening this panel is recorded in the audit trail.
+        Operators can read plain messages but cannot send messages. Encrypted messages are locked and visible only to the borrower and lender. Opening this panel is recorded in the audit trail.
       </p>
     </section>
   );
