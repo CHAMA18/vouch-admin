@@ -287,7 +287,6 @@ function UserModal({
                       <InfoCell label="Occupation" value={detail.profile.occupation || '—'} />
                       <InfoCell label="Employment" value={detail.profile.employmentType || '—'} />
                       <InfoCell label="Employer" value={detail.profile.employer || '—'} />
-                      <InfoCell label="Credit band" value={detail.profile.creditBand || '—'} />
                       <InfoCell label="Monthly income" value={money(detail.profile.monthlyIncomeCents)} />
                       <InfoCell label="Monthly debts" value={money(detail.profile.monthlyDebtsCents)} />
                       <InfoCell label="Debt-to-income" value={pct(detail.profile.dtiBps, 1)} />

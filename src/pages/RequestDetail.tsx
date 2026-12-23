@@ -419,7 +419,6 @@ export default function RequestDetailPage() {
                 <>
                   <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5 rounded-[6px] border border-line bg-[var(--input-bg)] p-3.5">
                     <ProfileField label="Location" value={profile.location || '—'} />
-                    <ProfileField label="Credit band" value={profile.creditBand || '—'} />
                     <ProfileField label="Occupation" value={profile.occupation || '—'} />
                     <ProfileField label="Employment" value={profile.employmentType || '—'} />
                     <div className="col-span-2">
