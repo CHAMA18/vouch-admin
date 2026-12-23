@@ -8,6 +8,7 @@ import {
   Building2,
   FileText,
   HandCoins,
+  IdCard,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -39,6 +40,7 @@ const NAV_GROUPS = [
       { to: '/offers', label: 'Proposals', icon: HandCoins },
       { to: '/lenders', label: 'Lending institutions', icon: Building2 },
       { to: '/verification', label: 'Verification', icon: BadgeCheck },
+      { to: '/identity', label: 'Identity checks', icon: IdCard },
       { to: '/users', label: 'Users', icon: Users },
       { to: '/disputes', label: 'Disputes', icon: MessageSquare },
       { to: '/growth', label: 'Growth funnel', icon: TrendingUp },
@@ -62,6 +64,7 @@ function sectionLabel(pathname: string): string {
   if (pathname.startsWith('/offers')) return 'Proposals';
   if (pathname.startsWith('/lenders')) return 'Lending institutions';
   if (pathname.startsWith('/verification')) return 'Lender verification';
+  if (pathname.startsWith('/identity')) return 'Borrower identity checks';
   if (pathname.startsWith('/users')) return 'Users';
   if (pathname.startsWith('/disputes')) return 'Disputes';
   if (pathname.startsWith('/growth')) return 'Growth funnel';

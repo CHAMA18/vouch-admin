@@ -6,6 +6,7 @@ import { useAdminAuth } from './context/AdminAuthContext';
 const AuditPage = lazy(() => import('./pages/Audit'));
 const DisputesPage = lazy(() => import('./pages/Disputes'));
 const GrowthPage = lazy(() => import('./pages/Growth'));
+const IdentityPage = lazy(() => import('./pages/Identity'));
 const LendersPage = lazy(() => import('./pages/Lenders'));
 const LoginPage = lazy(() => import('./pages/Login'));
 const NotFoundPage = lazy(() => import('./pages/NotFound'));
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/offers" element={<OffersPage />} />
           <Route path="/lenders" element={<LendersPage />} />
           <Route path="/verification" element={<VerificationPage />} />
+          <Route path="/identity" element={<IdentityPage />} />
           <Route path="/disputes" element={<DisputesPage />} />
           <Route path="/growth" element={<GrowthPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />

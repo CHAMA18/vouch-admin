@@ -48,6 +48,13 @@ import type { AdminEvent, AdminOverview } from '../lib/types';
 
 const REFRESH_MS = 30_000;
 
+interface ActivationGrowth {
+  funnel: {
+    key: string; label: string; count: number;
+    conversionFromPreviousBps: number | null; conversionFromSignupBps: number;
+  }[];
+}
+
 function OverviewSkeleton() {
   return (
     <div className="space-y-4" aria-label="Loading overview">
@@ -196,6 +203,7 @@ function EventRow({ event }: { event: AdminEvent & { requestId: number; requestR
 export default function OverviewPage() {
   const { admin } = useAdminAuth();
   const { data, loading, error, refresh } = useResource<AdminOverview>('/api/admin/overview');
+  const { data: growth } = useResource<ActivationGrowth>('/api/admin/growth');
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -319,6 +327,35 @@ export default function OverviewPage() {
         <MiniCell label="Suspended users" value={stats.suspendedUsers.toLocaleString()} icon={<CheckCircle2 size={12} />} />
         <MiniCell label="First looks claimed" value={stats.firstLookClaimed.toLocaleString()} icon={<Sparkles size={12} />} />
         <MiniCell label="Documents in vault" value={`${stats.documents.toLocaleString()} · ${formatBytes(stats.documentBytes)}`} icon={<FileCheck2 size={12} />} />
+      </section>
+
+      <section className="card p-4 sm:p-5" aria-label="Activation funnel">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-extrabold tracking-[-0.03em] text-fg">Activation funnel</h2>
+            <p className="mt-1 text-[12px] font-medium text-muted">Where borrowers move forward, from sign-up to a closed deal, and where they drop off.</p>
+          </div>
+          <ViewAllLink to="/growth">Growth funnel</ViewAllLink>
+        </div>
+        {!growth ? (
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
+            {Array.from({ length: 7 }).map((_, index) => <Skeleton key={index} className="h-[74px] w-full" />)}
+          </div>
+        ) : (
+          <ol className="mt-4 grid gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
+            {growth.funnel.map((step, index) => (
+              <li key={step.key} className="rounded-[6px] border border-line bg-[var(--input-bg)] px-3 py-2.5">
+                <p className="text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-faint">{step.label}</p>
+                <p className="num mt-1 text-[21px] font-extrabold tracking-[-0.03em] text-fg">{step.count.toLocaleString()}</p>
+                <p className="mt-0.5 text-[10.5px] font-bold text-muted">
+                  {index === 0
+                    ? 'Starting point'
+                    : `${step.conversionFromPreviousBps == null ? '—' : pct(step.conversionFromPreviousBps, 0)} of previous step`}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
 
       <section className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">

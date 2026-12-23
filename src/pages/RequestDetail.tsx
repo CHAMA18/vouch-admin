@@ -33,6 +33,7 @@ import {
   TextArea,
   cn,
 } from '../components/ui';
+import { AdminChatView } from '../components/AdminChatView';
 import { useToast } from '../context/ToastContext';
 import { api, errorMessage, useResource } from '../lib/api';
 import {
@@ -501,6 +502,8 @@ export default function RequestDetailPage() {
               </p>
             </div>
           </section>
+
+          <AdminChatView requestId={request.id} />
 
           {firstLookLender ? (
             <section className="card p-4">
