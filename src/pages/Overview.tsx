@@ -40,6 +40,7 @@ import {
   formatBytes,
   greeting,
   money,
+  pct,
   sharePct,
   timeAgo,
 } from '../lib/format';
@@ -415,12 +416,13 @@ export default function OverviewPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[560px] border-collapse text-left">
+                <table className="w-full min-w-[640px] border-collapse text-left">
                   <thead>
                     <tr className="border-y border-line bg-[var(--input-bg)]">
                       <th className="table-th">Request</th>
                       <th className="table-th">Borrower</th>
                       <th className="table-th">Amount</th>
+                      <th className="table-th">DTI</th>
                       <th className="table-th">Proposals</th>
                       <th className="table-th">Status</th>
                     </tr>
@@ -449,6 +451,12 @@ export default function OverviewPage() {
                           <p className="text-[11px] font-medium text-faint">
                             {request.termMonths} months · {timeAgo(request.updatedAt)}
                           </p>
+                        </td>
+                        <td className="table-td whitespace-nowrap">
+                          <p className="num text-[12.5px] font-bold text-fg">
+                            {request.borrowerDtiBps == null ? '—' : pct(request.borrowerDtiBps, 1)}
+                          </p>
+                          <p className="text-[11px] font-medium text-faint">Debt / income</p>
                         </td>
                         <td className="table-td whitespace-nowrap">
                           <span className="num text-[12.5px] font-bold text-fg">{request.liveOffersCount}</span>
@@ -483,7 +491,7 @@ export default function OverviewPage() {
                       <span className="num shrink-0 font-extrabold text-fg">{money(request.amountCents)}</span>
                     </div>
                     <p className="mt-1.5 text-[10.5px] font-medium text-faint">
-                      {request.liveOffersCount} live / {request.offersCount} proposals · {request.termMonths} months · updated {timeAgo(request.updatedAt)}
+                      {request.liveOffersCount} live / {request.offersCount} proposals · {request.termMonths} months · DTI {request.borrowerDtiBps == null ? '—' : pct(request.borrowerDtiBps, 1)} · updated {timeAgo(request.updatedAt)}
                     </p>
                   </Link>
                 ))}
