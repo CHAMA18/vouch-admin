@@ -204,9 +204,11 @@ export default function RequestDetailPage() {
             value={firstLookLender ? firstLookLender.name : 'Open to all'}
             detail={
               firstLookLender && request.firstLookExpiresAt
-                ? request.firstLookExpiresAt && new Date(request.firstLookExpiresAt).getTime() > Date.now()
-                  ? `Window ends ${timeUntil(request.firstLookExpiresAt)}`
-                  : 'Window ended'
+                ? request.status !== 'open'
+                  ? 'Window ended'
+                  : new Date(request.firstLookExpiresAt).getTime() > Date.now()
+                    ? `Window ends ${timeUntil(request.firstLookExpiresAt)}`
+                    : 'Window ended'
                 : 'No lender claimed the first look'
             }
           />
@@ -511,7 +513,11 @@ export default function RequestDetailPage() {
                   <p className="text-[12.5px] font-extrabold text-fg">First look · {firstLookLender.name}</p>
                   <p className="text-[11px] font-medium text-faint">
                     Claimed {request.firstLookClaimedAt ? dateTime(request.firstLookClaimedAt) : '—'}
-                    {request.firstLookExpiresAt ? ` · window ${timeUntil(request.firstLookExpiresAt)}` : ''}
+                    {request.firstLookExpiresAt
+                      ? request.status === 'open' && new Date(request.firstLookExpiresAt).getTime() > Date.now()
+                        ? ` · window ${timeUntil(request.firstLookExpiresAt)}`
+                        : ' · window ended'
+                      : ''}
                   </p>
                 </div>
               </div>
