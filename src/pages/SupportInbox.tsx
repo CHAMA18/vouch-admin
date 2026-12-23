@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight, BarChart3, Bell, BellOff, BellRing, Clock, LifeBuoy, MessageSquare, RefreshCw, Send, Star, StickyNote, User, Volume2, VolumeX,
+  ArrowUpRight, BarChart3, Bell, BellOff, BellRing, Clock, Download, FileText, LifeBuoy, MessageSquare, Paperclip, RefreshCw, Send, Star, StickyNote, User, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorPanel, PageHeader, SearchInput, TextArea, cn,
@@ -17,6 +17,17 @@ import type { AdminSupportConversation, AdminSupportListResponse, AdminSupportMe
 
 const STATUS_OPTIONS = ['open', 'awaiting_user', 'resolved', 'closed'];
 const PRIORITY_OPTIONS = ['low', 'normal', 'high', 'urgent'];
+const ATTACH_ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp';
+const ATTACH_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+const MAX_ATTACH_FILES = 3;
+const MAX_ATTACH_TOTAL_BYTES = 4 * 1024 * 1024;
+
+function formatBytes(bytes: number): string {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
 const STATUS_LABEL: Record<string, string> = {
   open: 'Open',
   awaiting_user: 'Awaiting user',
@@ -97,9 +108,11 @@ function ConversationThread({
   const [error, setError] = useState('');
   const [reply, setReply] = useState('');
   const [internal, setInternal] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState('');
   const [showCanned, setShowCanned] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const messagesCountRef = useRef(0);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
@@ -122,6 +135,7 @@ function ConversationThread({
     setDetail(null);
     setReply('');
     setInternal(false);
+    setFiles([]);
     setShowCanned(false);
     messagesCountRef.current = 0;
     void load(false);
@@ -162,26 +176,69 @@ function ConversationThread({
     messagesCountRef.current = count;
   }, [detail?.messages.length]);
 
+  function addFiles(list: FileList | null) {
+    if (!list?.length) return;
+    const next = [...files];
+    let problem = '';
+    for (const file of Array.from(list)) {
+      if (next.length >= MAX_ATTACH_FILES) {
+        problem = `You can attach up to ${MAX_ATTACH_FILES} files to one message.`;
+        break;
+      }
+      if (!ATTACH_TYPES.includes(file.type)) {
+        problem = 'Attach a PDF, PNG, JPG or WebP file.';
+        continue;
+      }
+      const total = next.reduce((sum, item) => sum + item.size, 0) + file.size;
+      if (total > MAX_ATTACH_TOTAL_BYTES) {
+        problem = 'Attachments for one message must be 4 MB or less in total.';
+        continue;
+      }
+      next.push(file);
+    }
+    setFiles(next);
+    if (fileRef.current) fileRef.current.value = '';
+    if (problem) toast({ title: 'Attachment not added', message: problem, tone: 'error' });
+  }
+
+  function removeFile(index: number) {
+    setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  }
+
   async function sendReply(event?: FormEvent) {
     event?.preventDefault();
     const body = reply.trim();
-    if (!body || busy) return;
+    if ((!body && files.length === 0) || busy) return;
+    if (internal && files.length) return;
     setBusy('reply');
     try {
+      let payload: FormData | { body: string; internal: boolean } = { body, internal };
+      if (files.length) {
+        const form = new FormData();
+        form.append('body', body);
+        form.append('internal', String(internal));
+        for (const file of files) form.append('files', file);
+        payload = form;
+      }
       const res = await api<{ message: AdminSupportMessage; conversation: AdminSupportConversation }>(
         `/api/admin/support-chat/conversations/${conversationId}/messages`,
-        { method: 'POST', body: { body, internal } }
+        { method: 'POST', body: payload }
       );
       setDetail((current) => current ? {
         conversation: res.conversation,
         messages: current.messages.some((m) => m.id === res.message.id) ? current.messages : [...current.messages, res.message],
       } : current);
       setReply('');
+      setFiles([]);
       setShowCanned(false);
       onChanged();
       toast({
         title: internal ? 'Internal note saved' : 'Reply sent',
-        message: internal ? 'Only Vouch operations can see this note.' : 'The user gets an in-app alert and an email.',
+        message: internal
+          ? 'Only Vouch operations can see this note.'
+          : files.length
+            ? 'The user gets an in-app alert and an email with the attachment.'
+            : 'The user gets an in-app alert and an email.',
         tone: 'success',
       });
     } catch (err) {
@@ -316,7 +373,44 @@ function ConversationThread({
                     <Clock size={9} /> {timeAgo(message.createdAt)}
                   </span>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] font-medium leading-relaxed">{message.body}</p>
+                {message.body ? (
+                  <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] font-medium leading-relaxed">{message.body}</p>
+                ) : null}
+                {message.attachments?.length ? (
+                  <div className={`space-y-1.5 ${message.body ? 'mt-2' : 'mt-1'}`}>
+                    {message.attachments.map((att) => att.isImage ? (
+                      <a
+                        key={att.id}
+                        href={att.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block overflow-hidden rounded-[8px] border border-line bg-[var(--input-bg)] transition hover:border-strong"
+                        title={`Open ${att.name}`}
+                      >
+                        <img src={att.url} alt={att.name} loading="lazy" className="max-h-[240px] w-full object-cover" />
+                        <span className="flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-bold text-faint">
+                          <FileText size={11} className="shrink-0" />
+                          <span className="min-w-0 flex-1 truncate text-muted">{att.name}</span>
+                          <span className="shrink-0">{formatBytes(att.sizeBytes)}</span>
+                        </span>
+                      </a>
+                    ) : (
+                      <a
+                        key={att.id}
+                        href={`${att.url}?download=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 rounded-[8px] border border-line bg-[var(--input-bg)] px-2.5 py-2 transition hover:border-strong"
+                        title={`Download ${att.name}`}
+                      >
+                        <FileText size={14} className="shrink-0 text-muted" />
+                        <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-fg">{att.name}</span>
+                        <span className="shrink-0 text-[9.5px] font-bold text-faint">{formatBytes(att.sizeBytes)}</span>
+                        <Download size={12} className="shrink-0 text-faint" />
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </div>
           );
@@ -351,7 +445,7 @@ function ConversationThread({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setInternal(true)}
+                  onClick={() => { setInternal(true); setFiles([]); }}
                   className={cn(
                     'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition',
                     internal ? 'bg-warn-bg text-warn-fg' : 'text-muted hover:text-fg'
@@ -360,6 +454,26 @@ function ConversationThread({
                 >
                   <StickyNote size={11} /> Internal note
                 </button>
+                {!internal ? (
+                  <>
+                    <input
+                      id="admin-support-files"
+                      ref={fileRef}
+                      type="file"
+                      className="hidden"
+                      multiple
+                      accept={ATTACH_ACCEPT}
+                      onChange={(event) => addFiles(event.target.files)}
+                    />
+                    <label
+                      htmlFor="admin-support-files"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line px-2.5 py-1 text-[10.5px] font-extrabold text-muted transition hover:border-strong hover:text-fg"
+                      title="Attach up to 3 PDF or image files, 4 MB in total"
+                    >
+                      <Paperclip size={11} /> Attach
+                    </label>
+                  </>
+                ) : null}
               </div>
               <div className="relative">
                 <button
@@ -386,6 +500,26 @@ function ConversationThread({
                 ) : null}
               </div>
             </div>
+            {files.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {files.map((file, index) => (
+                  <span key={`${file.name}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-[var(--input-bg)] px-2.5 py-1 text-[10.5px] font-bold text-muted">
+                    <Paperclip size={10} className="shrink-0 text-faint" />
+                    <span className="max-w-[180px] truncate">{file.name}</span>
+                    <span className="shrink-0 text-faint">{formatBytes(file.size)}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeFile(index)}
+                      className="rounded-full p-0.5 text-faint transition hover:bg-[var(--hover)] hover:text-fg"
+                      aria-label={`Remove ${file.name}`}
+                      title={`Remove ${file.name}`}
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <TextArea
               aria-label={internal ? 'Internal note' : 'Reply to user'}
               rows={3}
@@ -397,18 +531,20 @@ function ConversationThread({
                   void sendReply();
                 }
               }}
-              placeholder={internal ? 'Write an internal note for Vouch operations. The user cannot see this.' : 'Write a clear reply. It appears in the user’s support chat and sends an email alert.'}
+              placeholder={internal ? 'Write an internal note for Vouch operations. The user cannot see this.' : 'Write a clear reply, or attach a screenshot or document. It appears in the user’s support chat and sends an email alert.'}
               maxLength={2000}
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-medium text-faint">Ctrl/⌘ + Enter sends · {reply.length}/2000</span>
+              <span className="text-[10.5px] font-medium text-faint">
+                Ctrl/⌘ + Enter sends · {reply.length}/2000{files.length ? ` · ${files.length} ${files.length === 1 ? 'file' : 'files'} (4 MB max total)` : ''}
+              </span>
               <Button
                 type="submit"
                 variant={internal ? 'outline' : 'primary'}
                 size="sm"
                 loading={busy === 'reply'}
                 icon={internal ? <StickyNote size={13} /> : <Send size={13} />}
-                disabled={!reply.trim()}
+                disabled={(!reply.trim() && files.length === 0) || (internal && files.length > 0)}
               >
                 {internal ? 'Save internal note' : 'Send reply'}
               </Button>
@@ -471,7 +607,8 @@ export default function SupportInboxPage() {
       if (message.senderRole !== 'user' || message.internal) return;
       const viewing = selectedIdRef.current === conversation.id && document.visibilityState === 'visible' && document.hasFocus();
       if (viewing) return;
-      const preview = message.body.replace(/\s+/g, ' ').trim().slice(0, 140);
+      const preview = message.body.replace(/\s+/g, ' ').trim().slice(0, 140)
+        || (message.attachments?.length ? 'Sent an attachment.' : '');
       toast({
         title: `New support message from ${conversation.userName || 'a user'}`,
         message: preview || 'Open the Support inbox to read it.',

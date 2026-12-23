@@ -299,9 +299,14 @@ export interface AdminSupportConversation {
   userName?: string; userEmail?: string; userRole?: string; userId?: number; institutionName?: string;
 }
 
+export interface AdminSupportAttachment {
+  id: number; name: string; mimeType: string; sizeBytes: number; isImage: boolean; url: string;
+}
+
 export interface AdminSupportMessage {
   id: number; conversationId: number; senderRole: 'user' | 'admin' | 'system';
   senderName: string; body: string; mine: boolean; internal: boolean; createdAt: string;
+  attachments?: AdminSupportAttachment[];
 }
 
 export interface AdminSupportListResponse {
