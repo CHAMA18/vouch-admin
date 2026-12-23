@@ -18,6 +18,7 @@ const RequestDetailPage = lazy(() => import('./pages/RequestDetail'));
 const RequestsPage = lazy(() => import('./pages/Requests'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const SupportInboxPage = lazy(() => import('./pages/SupportInbox'));
+const SupportReportPage = lazy(() => import('./pages/SupportReport'));
 const UsersPage = lazy(() => import('./pages/Users'));
 const VerificationPage = lazy(() => import('./pages/Verification'));
 
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/identity" element={<IdentityPage />} />
           <Route path="/disputes" element={<DisputesPage />} />
           <Route path="/support" element={<SupportInboxPage />} />
+          <Route path="/support/report" element={<SupportReportPage />} />
           <Route path="/growth" element={<GrowthPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/reliability" element={<ReliabilityPage />} />

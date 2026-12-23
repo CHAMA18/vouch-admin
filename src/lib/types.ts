@@ -311,6 +311,33 @@ export interface AdminSupportListResponse {
   query: { q: string; status: string; priority: string };
 }
 
+export interface SupportReportData {
+  range: { days: number; from: string; to: string };
+  generatedAt: string;
+  volume: {
+    total: number; open: number; awaitingUser: number; resolved: number; closed: number;
+    borrowers: number; lenders: number; highPriority: number; uniqueUsers: number;
+    publicMessages: number; internalNotes: number; avgMessagesPerConversation: number; resolutionPct: number;
+  };
+  daily: { date: string; conversations: number; messages: number }[];
+  response: {
+    firstResponse: { answered: number; waiting: number; averageSeconds: number | null; medianSeconds: number | null; p90Seconds: number | null };
+    replies: { totalReplies: number; measured: number; averageSeconds: number | null; medianSeconds: number | null; p90Seconds: number | null };
+  };
+  ratings: {
+    count: number; average: number; positivePct: number;
+    distribution: { stars: number; count: number }[];
+    recentComments: { ref: string; subject: string; rating: number; comment: string; updatedAt: string }[];
+  };
+  topics: { category: string; label: string; count: number; sharePct: number }[];
+  staff: {
+    adminId: number; name: string; email: string; replies: number; measured: number;
+    conversationsHandled: number; resolvedConversations: number; internalNotes: number;
+    averageReplySeconds: number | null; medianReplySeconds: number | null;
+    averageRating: number | null; ratedConversations: number;
+  }[];
+}
+
 export interface GrowthStep {
   key: string; label: string; count: number; conversionFromPreviousBps: number | null; conversionFromSignupBps: number;
 }

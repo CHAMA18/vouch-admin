@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight, Bell, BellOff, BellRing, Clock, LifeBuoy, MessageSquare, RefreshCw, Send, Star, StickyNote, User, Volume2, VolumeX,
+  ArrowUpRight, BarChart3, Bell, BellOff, BellRing, Clock, LifeBuoy, MessageSquare, RefreshCw, Send, Star, StickyNote, User, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorPanel, PageHeader, SearchInput, TextArea, cn,
@@ -554,6 +555,9 @@ export default function SupportInboxPage() {
         description="Live chats from borrowers and lenders. Reply here to reach the user in their support bubble, by in-app alert and by email. Use internal notes for staff-only context."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link to="/support/report" className="btn btn-outline btn-sm">
+              <BarChart3 size={14} /> Support report
+            </Link>
             <span
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[11px] font-bold text-muted"
               title={live ? 'Live stream connected. New messages appear at once.' : 'Live stream is reconnecting. A slow refresh is active until it returns.'}

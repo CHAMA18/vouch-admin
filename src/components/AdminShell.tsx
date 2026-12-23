@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowUpRight,
   BadgeCheck,
+  BarChart3,
   Building2,
   FileText,
   HandCoins,
@@ -48,7 +49,8 @@ const NAV_GROUPS = [
       { to: '/identity', label: 'Identity checks', icon: IdCard },
       { to: '/users', label: 'Users', icon: Users },
       { to: '/disputes', label: 'Disputes', icon: MessageSquare },
-      { to: '/support', label: 'Support inbox', icon: LifeBuoy },
+      { to: '/support', label: 'Support inbox', icon: LifeBuoy, end: true },
+      { to: '/support/report', label: 'Support report', icon: BarChart3 },
       { to: '/growth', label: 'Growth funnel', icon: TrendingUp },
     ],
   },
@@ -81,6 +83,7 @@ function sectionLabel(pathname: string): string {
   if (pathname.startsWith('/identity')) return 'Borrower identity checks';
   if (pathname.startsWith('/users')) return 'Users';
   if (pathname.startsWith('/disputes')) return 'Disputes';
+  if (pathname.startsWith('/support/report')) return 'Support report';
   if (pathname.startsWith('/support')) return 'Support inbox';
   if (pathname.startsWith('/growth')) return 'Growth funnel';
   if (pathname.startsWith('/privacy')) return 'Privacy requests';
