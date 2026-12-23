@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight, BarChart3, Bell, BellOff, BellRing, Clock, Download, FileText, LifeBuoy, MessageSquare, Paperclip, RefreshCw, Send, Star, StickyNote, User, Volume2, VolumeX, X,
+  ArrowUpRight, BarChart3, Bell, BellOff, BellRing, Clock, Download, FileText, LifeBuoy, LockKeyhole, MessageSquare, Paperclip, RefreshCw, Send, ShieldAlert, Star, StickyNote, User, Volume2, VolumeX, X,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorPanel, PageHeader, SearchInput, TextArea, cn,
 } from '../components/ui';
 import { useToast } from '../context/ToastContext';
+import { useAdminAuth } from '../context/AdminAuthContext';
 import { api, buildQuery, errorMessage, useDebouncedValue, useResource } from '../lib/api';
+import { ensureIdentity } from '../lib/e2ee';
+import { useSupportE2ee } from '../hooks/useSupportE2ee';
 import { dateTime, timeAgo } from '../lib/format';
 import {
   browserAlertPermission, playSupportChime, requestBrowserAlerts, setSupportSoundEnabled,
@@ -116,6 +119,13 @@ function ConversationThread({
   const messagesCountRef = useRef(0);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
+  const { admin } = useAdminAuth();
+  const supportE2ee = useSupportE2ee({
+    myUserId: admin?.id,
+    conversationId,
+    targetUserId: detail?.conversation.userId ?? null,
+    messages: detail?.messages || [],
+  });
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -210,15 +220,32 @@ function ConversationThread({
     const body = reply.trim();
     if ((!body && files.length === 0) || busy) return;
     if (internal && files.length) return;
+    if (!internal && !supportE2ee.ready) {
+      toast({
+        title: 'Cannot send an encrypted reply',
+        message: supportE2ee.blockedReason || 'Encryption keys are still setting up. Wait a moment and try again.',
+        tone: 'error',
+      });
+      return;
+    }
     setBusy('reply');
     try {
-      let payload: FormData | { body: string; internal: boolean } = { body, internal };
-      if (files.length) {
-        const form = new FormData();
-        form.append('body', body);
-        form.append('internal', String(internal));
-        for (const file of files) form.append('files', file);
-        payload = form;
+      let payload: FormData | { body: string; internal: boolean; e2ee?: string };
+      if (internal) {
+        payload = { body, internal: true };
+      } else {
+        const envelope = await supportE2ee.encrypt(body);
+        const e2ee = JSON.stringify(envelope);
+        if (files.length) {
+          const form = new FormData();
+          form.append('body', '');
+          form.append('internal', 'false');
+          form.append('e2ee', e2ee);
+          for (const file of files) form.append('files', file);
+          payload = form;
+        } else {
+          payload = { body: '', internal: false, e2ee };
+        }
       }
       const res = await api<{ message: AdminSupportMessage; conversation: AdminSupportConversation }>(
         `/api/admin/support-chat/conversations/${conversationId}/messages`,
@@ -370,14 +397,35 @@ function ConversationThread({
                     {message.internal ? 'Internal note · staff only' : fromAdmin ? `Vouch Support · ${message.senderName}` : `${conv.userName} · ${roleLabel(conv.userRole)}`}
                   </p>
                   <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-faint" title={dateTime(message.createdAt)}>
+                    {message.encrypted ? <LockKeyhole size={9} /> : null}
                     <Clock size={9} /> {timeAgo(message.createdAt)}
                   </span>
                 </div>
-                {message.body ? (
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] font-medium leading-relaxed">{message.body}</p>
+                {message.internal ? (
+                  message.body ? <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] font-medium leading-relaxed">{message.body}</p> : null
+                ) : message.encrypted ? (
+                  (() => {
+                    const decoded = supportE2ee.decrypted[message.id];
+                    return decoded?.status === 'ok' ? (
+                      decoded.text ? <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] font-medium leading-relaxed">{decoded.text}</p> : null
+                    ) : decoded?.status === 'error' ? (
+                      <p className="mt-1 flex items-start gap-1.5 text-[11.5px] font-bold text-danger-fg">
+                        <ShieldAlert size={13} className="mt-0.5 shrink-0" /> {decoded.error}
+                      </p>
+                    ) : (
+                      <p className="mt-1 flex items-center gap-1.5 text-[11.5px] font-bold text-muted">
+                        <LockKeyhole size={12} /> Decrypting on this device…
+                      </p>
+                    );
+                  })()
+                ) : message.body ? (
+                  <>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] font-medium leading-relaxed">{message.body}</p>
+                    <p className="mt-1 text-[9px] font-semibold text-faint">Sent before encryption was turned on for support chat.</p>
+                  </>
                 ) : null}
                 {message.attachments?.length ? (
-                  <div className={`space-y-1.5 ${message.body ? 'mt-2' : 'mt-1'}`}>
+                  <div className={`space-y-1.5 ${message.body || message.encrypted ? 'mt-2' : 'mt-1'}`}>
                     {message.attachments.map((att) => att.isImage ? (
                       <a
                         key={att.id}
@@ -430,6 +478,9 @@ function ConversationThread({
           </p>
         ) : (
           <form onSubmit={(event) => void sendReply(event)} className="space-y-2.5">
+            {!internal && !supportE2ee.ready ? (
+              <p className="rounded-[6px] border border-warn-border bg-warn-bg px-3 py-2 text-[11.5px] font-bold text-warn-fg">{supportE2ee.blockedReason}</p>
+            ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5" role="group" aria-label="Reply type">
                 <button
@@ -536,7 +587,7 @@ function ConversationThread({
             />
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10.5px] font-medium text-faint">
-                Ctrl/⌘ + Enter sends · {reply.length}/2000{files.length ? ` · ${files.length} ${files.length === 1 ? 'file' : 'files'} (4 MB max total)` : ''}
+                Ctrl/⌘ + Enter sends · {reply.length}/2000 · {internal ? 'Internal note, not encrypted' : 'End-to-end encrypted'}{files.length ? ` · ${files.length} ${files.length === 1 ? 'file' : 'files'} (4 MB max total)` : ''}
               </span>
               <Button
                 type="submit"
@@ -544,7 +595,7 @@ function ConversationThread({
                 size="sm"
                 loading={busy === 'reply'}
                 icon={internal ? <StickyNote size={13} /> : <Send size={13} />}
-                disabled={(!reply.trim() && files.length === 0) || (internal && files.length > 0)}
+                disabled={(!reply.trim() && files.length === 0) || (internal && files.length > 0) || (!internal && !supportE2ee.ready)}
               >
                 {internal ? 'Save internal note' : 'Send reply'}
               </Button>
@@ -558,6 +609,11 @@ function ConversationThread({
 
 export default function SupportInboxPage() {
   const { toast } = useToast();
+  const { admin } = useAdminAuth();
+  useEffect(() => {
+    if (!admin?.id) return;
+    void ensureIdentity(admin.id).catch(() => {});
+  }, [admin?.id]);
   const [q, setQ] = useState('');
   const debouncedQ = useDebouncedValue(q);
   const [status, setStatus] = useState('open');
@@ -607,8 +663,10 @@ export default function SupportInboxPage() {
       if (message.senderRole !== 'user' || message.internal) return;
       const viewing = selectedIdRef.current === conversation.id && document.visibilityState === 'visible' && document.hasFocus();
       if (viewing) return;
-      const preview = message.body.replace(/\s+/g, ' ').trim().slice(0, 140)
-        || (message.attachments?.length ? 'Sent an attachment.' : '');
+      const preview = message.encrypted
+        ? (message.attachments?.length ? 'Sent an encrypted attachment.' : 'Sent an encrypted message. Open the Support inbox to read it.')
+        : message.body.replace(/\s+/g, ' ').trim().slice(0, 140)
+          || (message.attachments?.length ? 'Sent an attachment.' : '');
       toast({
         title: `New support message from ${conversation.userName || 'a user'}`,
         message: preview || 'Open the Support inbox to read it.',
@@ -689,7 +747,7 @@ export default function SupportInboxPage() {
       <PageHeader
         eyebrow="Customer support"
         title="Support inbox"
-        description="Live chats from borrowers and lenders. Reply here to reach the user in their support bubble, by in-app alert and by email. Use internal notes for staff-only context."
+        description="Live chats from borrowers and lenders. Replies are end-to-end encrypted and wrapped for the user and every active admin device. Use internal notes for staff-only context."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/support/report" className="btn btn-outline btn-sm">
@@ -811,8 +869,9 @@ export default function SupportInboxPage() {
                           <span className="flex h-[17px] min-w-[17px] shrink-0 items-center justify-center rounded-full bg-coral px-1 text-[9.5px] font-extrabold text-ink">{item.unread}</span>
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block truncate text-[11px] font-medium text-faint">
-                        {item.lastMessageRole === 'admin' ? 'You: ' : ''}{item.lastMessagePreview || 'No messages yet'}
+                      <span className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-medium text-faint">
+                        {item.lastMessageEncrypted ? <LockKeyhole size={10} className="shrink-0" /> : null}
+                        <span className="truncate">{item.lastMessageRole === 'admin' ? 'You: ' : ''}{item.lastMessagePreview || 'No messages yet'}</span>
                       </span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <Badge tone={statusTone(item.status)} dot>{STATUS_LABEL[item.status] || item.status}</Badge>
@@ -857,7 +916,7 @@ export default function SupportInboxPage() {
 
       <div className="mt-4 flex items-start gap-2 rounded-[6px] border border-line px-3.5 py-3 text-[11.5px] font-medium text-muted">
         <LifeBuoy size={15} className="mt-0.5 shrink-0" />
-        Replies notify the user in their support bubble, as an in-app alert and by email. Internal notes are never shown to the user. All replies and status changes are written to the audit trail.
+        Replies notify the user in their support bubble, as an in-app alert and by email. Support messages and replies are end-to-end encrypted; email alerts do not include the reply text. Internal notes are staff-only and never shown to the user. All replies and status changes are written to the audit trail.
       </div>
     </div>
   );

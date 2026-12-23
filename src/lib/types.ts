@@ -1,3 +1,5 @@
+import type { E2eeSupportEnvelope } from './e2ee';
+
 export type Role = 'borrower' | 'lender' | 'admin';
 export type RequestStatus = 'open' | 'funded' | 'withdrawn' | 'expired';
 export type OfferStatus = 'active' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
@@ -294,7 +296,7 @@ export interface AdminSupportConversation {
   id: number; ref: string; subject: string; category: string; categoryLabel: string;
   status: string; priority: string; contextPage: string;
   rating: number | null; ratingComment: string;
-  lastMessageAt: string | null; lastMessagePreview: string; lastMessageRole: string | null;
+  lastMessageAt: string | null; lastMessagePreview: string; lastMessageEncrypted?: boolean; lastMessageRole: string | null;
   closedAt: string | null; createdAt: string; updatedAt: string; unread: number;
   userName?: string; userEmail?: string; userRole?: string; userId?: number; institutionName?: string;
 }
@@ -305,7 +307,8 @@ export interface AdminSupportAttachment {
 
 export interface AdminSupportMessage {
   id: number; conversationId: number; senderRole: 'user' | 'admin' | 'system';
-  senderName: string; body: string; mine: boolean; internal: boolean; createdAt: string;
+  senderName: string; body: string; encrypted?: boolean; envelope?: E2eeSupportEnvelope | null;
+  mine: boolean; internal: boolean; createdAt: string;
   attachments?: AdminSupportAttachment[];
 }
 

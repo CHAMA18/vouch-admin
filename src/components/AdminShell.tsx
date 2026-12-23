@@ -34,6 +34,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { todayLabel } from '../lib/format';
 import { api } from '../lib/api';
+import { ensureIdentity } from '../lib/e2ee';
 
 const MARKETPLACE_URL = 'https://vouch-seven-phi.vercel.app';
 const COLLAPSED_KEY = 'vouch-admin-sidebar-collapsed';
@@ -405,6 +406,12 @@ export function AdminShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const location = useLocation();
   const { admin } = useAdminAuth();
+  // Register this admin browser's support encryption key as soon as the console loads,
+  // so portal users can send encrypted support messages even before an agent opens the inbox.
+  useEffect(() => {
+    if (!admin?.id) return;
+    void ensureIdentity(admin.id).catch(() => {});
+  }, [admin?.id]);
   const { theme, toggleTheme } = useTheme();
 
   const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), []);
