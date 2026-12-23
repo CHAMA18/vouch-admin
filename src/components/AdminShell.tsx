@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -14,6 +14,8 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   ScrollText,
   Settings,
   Sun,
@@ -23,13 +25,14 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from './Logo';
-import { Avatar } from './ui';
+import { Avatar, cn } from './ui';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { todayLabel } from '../lib/format';
 
 const MARKETPLACE_URL = 'https://vouch-seven-phi.vercel.app';
+const COLLAPSED_KEY = 'vouch-admin-sidebar-collapsed';
 
 const NAV_GROUPS = [
   {
@@ -57,6 +60,14 @@ const NAV_GROUPS = [
   },
 ];
 
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function sectionLabel(pathname: string): string {
   if (pathname === '/') return 'Overview';
   if (pathname.startsWith('/requests/')) return 'Requests / Detail';
@@ -75,9 +86,9 @@ function sectionLabel(pathname: string): string {
   return 'Operations';
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { admin, logout } = useAdminAuth();
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, toggleTheme } = useTheme();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -95,17 +106,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
-      <div className="pointer-events-none absolute inset-0 sidebar-grid opacity-70" aria-hidden="true" />
-      <div className="relative z-10 flex items-center justify-between px-5 pb-5 pt-6">
-        <Logo to="/" tone="dark" />
+    <div className={cn('relative flex h-full min-h-0 w-full flex-col', collapsed && 'items-center')}>
+      <div className={cn('flex w-full items-center pb-5 pt-6', collapsed ? 'justify-center px-0' : 'justify-between px-5')}>
+        <Logo to="/" tone="dark" markOnly={collapsed} showAdminTag={!collapsed} />
       </div>
 
-      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      <div className={cn('min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden pb-4', collapsed ? 'px-4' : 'px-4')}>
         {NAV_GROUPS.map((group) => (
-          <div key={group.label} className="mb-5">
-            <p className="mb-2 px-2.5 text-[9.5px] font-extrabold uppercase tracking-[0.18em] text-white/30">{group.label}</p>
-            <nav className="space-y-1" aria-label={group.label}>
+          <div key={group.label} className={collapsed ? 'mb-4' : 'mb-5'}>
+            {collapsed ? (
+              <div className="mx-auto mb-2.5 h-px w-5 bg-white/10" aria-hidden="true" />
+            ) : (
+              <p className="mb-2 px-2.5 text-[9.5px] font-extrabold uppercase tracking-[0.18em] text-white/30">{group.label}</p>
+            )}
+            <nav className={collapsed ? 'space-y-1.5' : 'space-y-1'} aria-label={group.label}>
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = item.end
@@ -116,18 +130,24 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                     key={item.to}
                     to={item.to}
                     onClick={onNavigate}
-                    className="nav-link"
+                    className={cn('nav-link', collapsed && 'justify-center px-0')}
                     data-active={active ? 'true' : 'false'}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={collapsed ? item.label : undefined}
+                    title={collapsed ? item.label : undefined}
                   >
                     <span
-                      className="flex h-7 w-7 items-center justify-center rounded-[6px]"
+                      className={cn('flex shrink-0 items-center justify-center rounded-[6px]', collapsed ? 'h-9 w-9' : 'h-7 w-7')}
                       style={{ background: active ? 'rgba(8,18,14,0.12)' : 'rgba(255,255,255,0.045)' }}
                     >
-                      <Icon size={15} strokeWidth={2.1} />
+                      <Icon size={collapsed ? 16 : 15} strokeWidth={2.1} />
                     </span>
-                    <span className="truncate">{item.label}</span>
-                    {active ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#08120e]" aria-hidden="true" /> : null}
+                    {!collapsed ? (
+                      <>
+                        <span className="truncate">{item.label}</span>
+                        {active ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#08120e]" aria-hidden="true" /> : null}
+                      </>
+                    ) : null}
                   </Link>
                 );
               })}
@@ -135,78 +155,123 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
 
-        <div className="mt-5 rounded-[10px] border border-white/10 bg-white/[0.045] p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[11px] font-extrabold text-white/85">
-              <span className="pulse-dot h-2 w-2 rounded-full bg-lime" aria-hidden="true" />
-              Marketplace live
-            </span>
+        {collapsed ? (
+          <div className="mt-4 flex justify-center">
             <a
               href={MARKETPLACE_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex h-6 w-6 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-lime"
-              aria-label="Open the Vouch marketplace"
+              title="Marketplace live — open Vouch"
+              aria-label="Marketplace live — open the Vouch marketplace"
+              className="relative flex h-10 w-10 items-center justify-center rounded-[10px] bg-white/[0.045] text-white/65 transition hover:bg-white/10 hover:text-lime"
             >
-              <ArrowUpRight size={13} />
+              <ArrowUpRight size={16} />
+              <span className="pulse-dot absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
             </a>
           </div>
-          <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-white/45">
-            Connected to the shared Vouch backend and Neon database.
-          </p>
-          <a
-            href={MARKETPLACE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-lime transition hover:text-[#e0f9a8]"
-          >
-            vouch-seven-phi.vercel.app
-            <ArrowUpRight size={11} />
-          </a>
-        </div>
+        ) : (
+          <div className="mt-5 rounded-[10px] border border-white/10 bg-white/[0.045] p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[11px] font-extrabold text-white/85">
+                <span className="pulse-dot h-2 w-2 rounded-full bg-lime" aria-hidden="true" />
+                Marketplace live
+              </span>
+              <a
+                href={MARKETPLACE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-lime"
+                aria-label="Open the Vouch marketplace"
+              >
+                <ArrowUpRight size={13} />
+              </a>
+            </div>
+            <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-white/45">
+              Connected to the shared Vouch backend and Neon database.
+            </p>
+            <a
+              href={MARKETPLACE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-extrabold text-lime transition hover:text-[#e0f9a8]"
+            >
+              vouch-seven-phi.vercel.app
+              <ArrowUpRight size={11} />
+            </a>
+          </div>
+        )}
       </div>
 
-      <div className="relative z-10 border-t border-white/10 px-4 pb-4 pt-4">
-        <div className="mb-3 flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] p-1" role="group" aria-label="Appearance">
-          <button
-            type="button"
-            onClick={() => setTheme('dark')}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-extrabold transition"
-            style={theme === 'dark' ? { background: 'rgba(255,255,255,0.12)', color: '#f7f5ed' } : { color: 'rgba(247,245,237,0.45)' }}
-            aria-pressed={theme === 'dark'}
-          >
-            <Moon size={12} />
-            Dark
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme('light')}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-extrabold transition"
-            style={theme === 'light' ? { background: 'rgba(255,255,255,0.12)', color: '#f7f5ed' } : { color: 'rgba(247,245,237,0.45)' }}
-            aria-pressed={theme === 'light'}
-          >
-            <Sun size={12} />
-            Light
-          </button>
-        </div>
+      <div className={cn('w-full pb-4 pt-4', collapsed ? 'flex flex-col items-center gap-3' : 'px-4')}>
+        {collapsed ? (
+          <>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.045] text-white/65 transition hover:bg-white/10 hover:text-white"
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+            <span title={admin?.name || 'Admin'}>
+              <Avatar name={admin?.name || 'Admin'} size={34} />
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={signingOut}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={14} />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="mb-3 flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] p-1" role="group" aria-label="Appearance">
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-extrabold transition"
+                style={theme === 'dark' ? { background: 'rgba(255,255,255,0.12)', color: '#f7f5ed' } : { color: 'rgba(247,245,237,0.45)' }}
+                aria-pressed={theme === 'dark'}
+              >
+                <Moon size={12} />
+                Dark
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-extrabold transition"
+                style={theme === 'light' ? { background: 'rgba(255,255,255,0.12)', color: '#f7f5ed' } : { color: 'rgba(247,245,237,0.45)' }}
+                aria-pressed={theme === 'light'}
+              >
+                <Sun size={12} />
+                Light
+              </button>
+            </div>
 
-        <div className="flex items-center gap-2.5">
-          <Avatar name={admin?.name || 'Admin'} size={34} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[12.5px] font-extrabold leading-tight text-[#f7f5ed]">{admin?.name}</p>
-            <p className="truncate text-[10.5px] font-medium leading-tight text-white/45">{admin?.email}</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={signingOut}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 text-white/55 transition hover:border-white/25 hover:bg-white/10 hover:text-white disabled:opacity-50"
-            aria-label="Sign out"
-            title="Sign out"
-          >
-            <LogOut size={14} />
-          </button>
-        </div>
+            <div className="flex items-center gap-2.5">
+              <Avatar name={admin?.name || 'Admin'} size={34} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-extrabold leading-tight text-[#f7f5ed]">{admin?.name}</p>
+                <p className="truncate text-[10.5px] font-medium leading-tight text-white/45">{admin?.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={signingOut}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 text-white/55 transition hover:border-white/25 hover:bg-white/10 hover:text-white disabled:opacity-50"
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -214,9 +279,31 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AdminShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const location = useLocation();
   const { admin } = useAdminAuth();
   const { theme, toggleTheme } = useTheme();
+
+  const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+      // Storage can be unavailable in private browsing; the sidebar still toggles.
+    }
+  }, [collapsed]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        toggleCollapsed();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleCollapsed]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -239,8 +326,23 @@ export function AdminShell() {
   return (
     <div className="admin-canvas">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-full focus:bg-lime focus:px-4 focus:py-2.5 focus:text-[13px] focus:font-extrabold focus:text-ink">Skip to main content</a>
-      <aside className="sidebar-surface fixed inset-y-0 left-0 z-40 hidden w-[256px] flex-col border-r border-white/[0.07] lg:flex">
-        <SidebarContent />
+      <aside
+        className={cn(
+          'sidebar-surface fixed inset-y-0 left-0 z-40 hidden flex-col transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex',
+          collapsed ? 'w-[76px]' : 'w-[256px]'
+        )}
+      >
+        <SidebarContent collapsed={collapsed} />
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          title={`${collapsed ? 'Expand' : 'Collapse'} sidebar (Ctrl+B)`}
+          className="absolute -right-3 top-[38px] z-50 flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-[#0f1c16] text-white/65 shadow-[0_4px_12px_rgba(0,0,0,0.4)] transition-colors hover:border-lime/50 hover:text-lime"
+        >
+          {collapsed ? <PanelLeftOpen size={13} /> : <PanelLeftClose size={13} />}
+        </button>
       </aside>
 
       <AnimatePresence>
@@ -256,7 +358,7 @@ export function AdminShell() {
               onClick={() => setMobileOpen(false)}
             />
             <motion.aside
-              className="sidebar-surface absolute inset-y-0 left-0 w-[276px] border-r border-white/10 shadow-2xl"
+              className="sidebar-surface absolute inset-y-0 left-0 w-[276px] shadow-2xl"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
@@ -270,13 +372,18 @@ export function AdminShell() {
               >
                 <X size={15} />
               </button>
-              <SidebarContent onNavigate={() => setMobileOpen(false)} />
+              <SidebarContent collapsed={false} onNavigate={() => setMobileOpen(false)} />
             </motion.aside>
           </div>
         ) : null}
       </AnimatePresence>
 
-      <div className="relative z-10 flex min-h-screen flex-col lg:pl-[256px]">
+      <div
+        className={cn(
+          'relative z-10 flex min-h-screen flex-col transition-[padding-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          collapsed ? 'lg:pl-[76px]' : 'lg:pl-[256px]'
+        )}
+      >
         <header className="glass-bar sticky top-0 z-30 flex h-[58px] items-center justify-between gap-3 border-b border-line px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
