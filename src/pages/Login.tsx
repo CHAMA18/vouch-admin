@@ -293,7 +293,7 @@ export default function LoginPage() {
                 </div>
               ) : null}
 
-              <Button type="submit" variant="lime" size="lg" loading={submitting} className="w-full">
+              <Button type="submit" variant="lime" size="lg" loading={submitting} className="w-full rounded-none">
                 {submitting ? 'Signing in...' : 'Open operations console'}
               </Button>
             </form>
