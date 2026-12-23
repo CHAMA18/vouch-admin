@@ -13,6 +13,7 @@ const NotFoundPage = lazy(() => import('./pages/NotFound'));
 const OffersPage = lazy(() => import('./pages/Offers'));
 const OverviewPage = lazy(() => import('./pages/Overview'));
 const PrivacyPage = lazy(() => import('./pages/Privacy'));
+const ProfileApprovalsPage = lazy(() => import('./pages/ProfileApprovals'));
 const ReliabilityPage = lazy(() => import('./pages/Reliability'));
 const RequestDetailPage = lazy(() => import('./pages/RequestDetail'));
 const RequestsPage = lazy(() => import('./pages/Requests'));
@@ -61,6 +62,7 @@ export default function App() {
           <Route path="/lenders" element={<LendersPage />} />
           <Route path="/verification" element={<VerificationPage />} />
           <Route path="/identity" element={<IdentityPage />} />
+          <Route path="/profile-approvals" element={<ProfileApprovalsPage />} />
           <Route path="/disputes" element={<DisputesPage />} />
           <Route path="/support" element={<SupportInboxPage />} />
           <Route path="/support/report" element={<SupportReportPage />} />

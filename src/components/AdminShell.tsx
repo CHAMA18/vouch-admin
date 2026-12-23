@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   BarChart3,
   Building2,
+  ClipboardCheck,
   FileText,
   HandCoins,
   IdCard,
@@ -47,6 +48,7 @@ const NAV_GROUPS = [
       { to: '/lenders', label: 'Lending institutions', icon: Building2 },
       { to: '/verification', label: 'Verification', icon: BadgeCheck },
       { to: '/identity', label: 'Identity checks', icon: IdCard },
+      { to: '/profile-approvals', label: 'Profile approvals', icon: ClipboardCheck },
       { to: '/users', label: 'Users', icon: Users },
       { to: '/disputes', label: 'Disputes', icon: MessageSquare },
       { to: '/support', label: 'Support inbox', icon: LifeBuoy, end: true },
@@ -81,6 +83,7 @@ function sectionLabel(pathname: string): string {
   if (pathname.startsWith('/lenders')) return 'Lending institutions';
   if (pathname.startsWith('/verification')) return 'Lender verification';
   if (pathname.startsWith('/identity')) return 'Borrower identity checks';
+  if (pathname.startsWith('/profile-approvals')) return 'Profile approvals';
   if (pathname.startsWith('/users')) return 'Users';
   if (pathname.startsWith('/disputes')) return 'Disputes';
   if (pathname.startsWith('/support/report')) return 'Support report';
@@ -101,6 +104,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   const location = useLocation();
   const [signingOut, setSigningOut] = useState(false);
   const [supportUnread, setSupportUnread] = useState(0);
+  const [profilePending, setProfilePending] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -171,6 +175,37 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const setCount = (value: unknown) => {
+      const count = Number(value);
+      if (active && Number.isFinite(count)) setProfilePending(Math.max(0, count));
+    };
+    const load = async () => {
+      try {
+        const res = await api<{ pending: number }>('/api/admin/profile-change-requests/count');
+        setCount(res.pending);
+      } catch { /* keep the last known badge */ }
+    };
+    const onChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ pending?: number }>).detail;
+      if (detail && typeof detail.pending === 'number') setCount(detail.pending);
+      else void load();
+    };
+    void load();
+    window.addEventListener('vouch-admin-profile-approvals-changed', onChange);
+    window.addEventListener('focus', load);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 45000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', load);
+      window.removeEventListener('vouch-admin-profile-approvals-changed', onChange);
+    };
+  }, []);
+
   const handleLogout = async () => {
     setSigningOut(true);
     try {
@@ -222,18 +257,18 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                     {!collapsed ? (
                       <>
                         <span className="truncate">{item.label}</span>
-                        {item.to === '/support' && supportUnread > 0 ? (
+                        {(item.to === '/support' && supportUnread > 0) || (item.to === '/profile-approvals' && profilePending > 0) ? (
                           <span
                             className={`ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold ${active ? 'bg-[#08120e] text-lime' : 'bg-coral text-ink'}`}
-                            aria-label={`${supportUnread} unread support ${supportUnread === 1 ? 'message' : 'messages'}`}
+                            aria-label={item.to === '/profile-approvals' ? `${profilePending} profile changes waiting for approval` : `${supportUnread} unread support ${supportUnread === 1 ? 'message' : 'messages'}`}
                           >
-                            {supportUnread > 99 ? '99+' : supportUnread}
+                            {(item.to === '/profile-approvals' ? profilePending : supportUnread) > 99 ? '99+' : (item.to === '/profile-approvals' ? profilePending : supportUnread)}
                           </span>
                         ) : active ? (
                           <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#08120e]" aria-hidden="true" />
                         ) : null}
                       </>
-                    ) : item.to === '/support' && supportUnread > 0 ? (
+                    ) : (item.to === '/support' && supportUnread > 0) || (item.to === '/profile-approvals' && profilePending > 0) ? (
                       <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-coral" aria-hidden="true" />
                     ) : null}
                   </Link>
