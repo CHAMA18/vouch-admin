@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  ArrowUpRight, Clock, LifeBuoy, MessageSquare, RefreshCw, Send, Star, StickyNote, User,
+  ArrowUpRight, Bell, BellOff, BellRing, Clock, LifeBuoy, MessageSquare, RefreshCw, Send, Star, StickyNote, User, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorPanel, PageHeader, SearchInput, TextArea, cn,
@@ -8,6 +8,10 @@ import {
 import { useToast } from '../context/ToastContext';
 import { api, buildQuery, errorMessage, useDebouncedValue, useResource } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
+import {
+  browserAlertPermission, playSupportChime, requestBrowserAlerts, setSupportSoundEnabled,
+  showSupportNotification, supportSoundEnabled,
+} from '../lib/supportAlerts';
 import type { AdminSupportConversation, AdminSupportListResponse, AdminSupportMessage } from '../lib/types';
 
 const STATUS_OPTIONS = ['open', 'awaiting_user', 'resolved', 'closed'];
@@ -59,16 +63,32 @@ function roleLabel(role?: string) {
 interface DetailResponse {
   conversation: AdminSupportConversation;
   messages: AdminSupportMessage[];
+  unreadTotal?: number;
+  openCount?: number;
+}
+
+interface LiveSupportEvent {
+  seq: number;
+  message: AdminSupportMessage;
+  conversation: AdminSupportConversation;
+  unreadTotal?: number;
+  openCount?: number;
 }
 
 function ConversationThread({
   conversationId,
   onChanged,
+  onRead,
   onBack,
+  liveEvent,
+  live,
 }: {
   conversationId: number;
   onChanged: () => void;
+  onRead?: (unreadTotal: number) => void;
   onBack?: () => void;
+  liveEvent: LiveSupportEvent | null;
+  live: boolean;
 }) {
   const { toast } = useToast();
   const [detail, setDetail] = useState<DetailResponse | null>(null);
@@ -80,6 +100,8 @@ function ConversationThread({
   const [showCanned, setShowCanned] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesCountRef = useRef(0);
+  const onReadRef = useRef(onRead);
+  onReadRef.current = onRead;
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -87,6 +109,7 @@ function ConversationThread({
       const res = await api<DetailResponse>(`/api/admin/support-chat/conversations/${conversationId}`);
       setDetail(res);
       setError('');
+      if (!silent && typeof res.unreadTotal === 'number') onReadRef.current?.(res.unreadTotal);
     } catch (err) {
       if (!silent) setError(errorMessage(err));
     } finally {
@@ -103,12 +126,32 @@ function ConversationThread({
     void load(false);
   }, [conversationId, load]);
 
+  // Safety net only when the live stream is down; normally messages arrive by event.
   useEffect(() => {
+    if (live) {
+      void load(true);
+      return;
+    }
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load(true);
-    }, 5000);
+    }, 8000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, live]);
+
+  // Append live messages that belong to the open conversation.
+  useEffect(() => {
+    if (!liveEvent) return;
+    if (liveEvent.message.conversationId !== conversationId) return;
+    setDetail((current) => {
+      if (!current) return current;
+      if (current.messages.some((item) => item.id === liveEvent.message.id)) return current;
+      return {
+        ...current,
+        conversation: liveEvent.conversation || current.conversation,
+        messages: [...current.messages, liveEvent.message],
+      };
+    });
+  }, [liveEvent, conversationId]);
 
   useEffect(() => {
     const count = detail?.messages.length || 0;
@@ -377,20 +420,121 @@ function ConversationThread({
 }
 
 export default function SupportInboxPage() {
+  const { toast } = useToast();
   const [q, setQ] = useState('');
   const debouncedQ = useDebouncedValue(q);
   const [status, setStatus] = useState('open');
   const [priority, setPriority] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [live, setLive] = useState(true);
+  const [liveEvent, setLiveEvent] = useState<LiveSupportEvent | null>(null);
+  const [soundOn, setSoundOn] = useState(supportSoundEnabled);
+  const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(browserAlertPermission);
+  const selectedIdRef = useRef<number | null>(null);
+  const soundOnRef = useRef(soundOn);
+  selectedIdRef.current = selectedId;
+  soundOnRef.current = soundOn;
+
   const path = `/api/admin/support-chat/conversations${buildQuery({ q: debouncedQ, status, priority })}`;
   const { data, loading, error, refresh } = useResource<AdminSupportListResponse>(path);
 
+  const setUnreadTitle = useCallback((count: number) => {
+    const base = 'Vouch Admin | Operations console';
+    document.title = count > 0 ? `(${count}) ${base}` : base;
+  }, []);
+
+  // The admin shell owns the live stream and passes its events through window events.
   useEffect(() => {
+    const onReady = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadTotal?: number; openCount?: number }>).detail;
+      setLive(true);
+      if (detail && typeof detail.unreadTotal === 'number') setUnreadTitle(detail.unreadTotal);
+      refresh();
+    };
+    const onUnread = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadTotal?: number }>).detail;
+      if (detail && typeof detail.unreadTotal === 'number') setUnreadTitle(detail.unreadTotal);
+    };
+    const onState = (event: Event) => {
+      const isLive = Boolean((event as CustomEvent<{ live?: boolean }>).detail?.live);
+      setLive(isLive);
+      if (isLive) refresh();
+    };
+    const onMessage = (event: Event) => {
+      const detail = (event as CustomEvent<Omit<LiveSupportEvent, 'seq'>>).detail;
+      if (!detail?.message) return;
+      setLiveEvent({ ...detail, seq: Date.now() + Math.random() });
+      refresh();
+      if (typeof detail.unreadTotal === 'number') setUnreadTitle(detail.unreadTotal);
+      const { message, conversation } = detail;
+      if (message.senderRole !== 'user' || message.internal) return;
+      const viewing = selectedIdRef.current === conversation.id && document.visibilityState === 'visible' && document.hasFocus();
+      if (viewing) return;
+      const preview = message.body.replace(/\s+/g, ' ').trim().slice(0, 140);
+      toast({
+        title: `New support message from ${conversation.userName || 'a user'}`,
+        message: preview || 'Open the Support inbox to read it.',
+        tone: 'info',
+      });
+      if (soundOnRef.current) playSupportChime();
+      showSupportNotification({
+        title: `New Vouch support chat · ${conversation.ref}`,
+        body: `${conversation.userName || 'User'}: ${preview}`,
+        tag: `support-${message.id}`,
+      });
+    };
+    window.addEventListener('vouch-admin-support-ready', onReady);
+    window.addEventListener('vouch-admin-support-message', onMessage);
+    window.addEventListener('vouch-admin-support-unread', onUnread);
+    window.addEventListener('vouch-admin-support-state', onState);
+    return () => {
+      window.removeEventListener('vouch-admin-support-ready', onReady);
+      window.removeEventListener('vouch-admin-support-message', onMessage);
+      window.removeEventListener('vouch-admin-support-unread', onUnread);
+      window.removeEventListener('vouch-admin-support-state', onState);
+      document.title = 'Vouch Admin | Operations console';
+    };
+  }, [refresh, setUnreadTitle, toast]);
+
+  useEffect(() => {
+    const syncPermission = () => setPermission(browserAlertPermission());
+    window.addEventListener('focus', syncPermission);
+    return () => window.removeEventListener('focus', syncPermission);
+  }, []);
+
+  // Safety net only when the live stream is down; normally the list updates by event.
+  useEffect(() => {
+    if (live) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
-    }, 8000);
+    }, 12000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [live, refresh]);
+
+  const handleThreadRead = useCallback((unreadTotal: number) => {
+    window.dispatchEvent(new CustomEvent('vouch-admin-support-unread', { detail: { unreadTotal } }));
+    setUnreadTitle(unreadTotal);
+    refresh();
+  }, [refresh, setUnreadTitle]);
+
+  function toggleSound() {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSupportSoundEnabled(next);
+    if (next) playSupportChime();
+  }
+
+  async function enableBrowserAlerts() {
+    const result = await requestBrowserAlerts();
+    setPermission(result);
+    if (result === 'granted') {
+      showSupportNotification({
+        title: 'Support alerts are on',
+        body: 'You will get a browser alert when a new support chat arrives.',
+        tag: 'support-alerts-on',
+      });
+    }
+  }
 
   const conversations = data?.conversations || [];
 
@@ -409,9 +553,41 @@ export default function SupportInboxPage() {
         title="Support inbox"
         description="Live chats from borrowers and lenders. Reply here to reach the user in their support bubble, by in-app alert and by email. Use internal notes for staff-only context."
         actions={
-          <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} onClick={refresh}>
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[11px] font-bold text-muted"
+              title={live ? 'Live stream connected. New messages appear at once.' : 'Live stream is reconnecting. A slow refresh is active until it returns.'}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${live ? 'bg-[#5EE6A0]' : 'bg-amber'}`} aria-hidden="true" />
+              {live ? 'Live' : 'Reconnecting'}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              icon={soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              title={soundOn ? 'Sound is on for new support chats. Click to mute.' : 'Sound is off. Click to turn on alerts.'}
+            >
+              {soundOn ? 'Sound on' : 'Sound off'}
+            </Button>
+            {permission === 'unsupported' ? null : permission === 'granted' ? (
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[12px] font-extrabold text-muted" title="Browser alerts are on for new support chats.">
+                <BellRing size={13} /> Alerts on
+              </span>
+            ) : permission === 'denied' ? (
+              <span className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[12px] font-extrabold text-faint" title="Allow notifications for this site in your browser settings to turn alerts on.">
+                <BellOff size={13} /> Alerts blocked
+              </span>
+            ) : (
+              <Button variant="outline" size="sm" icon={<Bell size={14} />} onClick={() => void enableBrowserAlerts()} title="Ask the browser to show a desktop alert for new support chats.">
+                Enable alerts
+              </Button>
+            )}
+            <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} onClick={refresh}>
+              Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -521,7 +697,10 @@ export default function SupportInboxPage() {
             <ConversationThread
               conversationId={selectedId}
               onChanged={refresh}
+              onRead={handleThreadRead}
               onBack={() => setSelectedId(null)}
+              liveEvent={liveEvent}
+              live={live}
             />
           ) : (
             <div className="flex flex-1 items-center justify-center">

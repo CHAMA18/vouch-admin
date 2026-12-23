@@ -101,24 +101,72 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 
   useEffect(() => {
     let active = true;
+    let streamOpen = false;
+    let source: EventSource | null = null;
+    const setCount = (value: unknown) => {
+      const count = Number(value);
+      if (active && Number.isFinite(count)) setSupportUnread(Math.max(0, count));
+    };
     const load = async () => {
       try {
         const res = await api<{ unreadTotal: number }>('/api/admin/support-chat/unread');
-        if (active) setSupportUnread(Math.max(0, Number(res.unreadTotal) || 0));
+        setCount(res.unreadTotal);
       } catch { /* keep the last known badge */ }
     };
+    const applyUnreadEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadTotal?: number }>).detail;
+      if (detail && typeof detail.unreadTotal === 'number') setCount(detail.unreadTotal);
+    };
+    const connect = () => {
+      if (typeof EventSource === 'undefined') return;
+      source = new EventSource('/api/admin/support-chat/stream');
+      source.onopen = () => {
+        streamOpen = true;
+        window.dispatchEvent(new CustomEvent('vouch-admin-support-state', { detail: { live: true } }));
+      };
+      source.onerror = () => {
+        streamOpen = false;
+        window.dispatchEvent(new CustomEvent('vouch-admin-support-state', { detail: { live: false } }));
+      };
+      source.addEventListener('ready', (event) => {
+        try {
+          const detail = JSON.parse((event as MessageEvent).data) as { unreadTotal?: number; openCount?: number };
+          setCount(detail.unreadTotal);
+          window.dispatchEvent(new CustomEvent('vouch-admin-support-ready', { detail }));
+        } catch { /* ignore malformed event */ }
+      });
+      source.addEventListener('unread', (event) => {
+        try {
+          const detail = JSON.parse((event as MessageEvent).data) as { unreadTotal?: number; openCount?: number };
+          setCount(detail.unreadTotal);
+          window.dispatchEvent(new CustomEvent('vouch-admin-support-unread', { detail }));
+        } catch { /* ignore malformed event */ }
+      });
+      source.addEventListener('message', (event) => {
+        try {
+          const detail = JSON.parse((event as MessageEvent).data);
+          setCount(detail.unreadTotal);
+          window.dispatchEvent(new CustomEvent('vouch-admin-support-message', { detail }));
+        } catch { /* ignore malformed event */ }
+      });
+    };
+    connect();
     void load();
+    window.addEventListener('vouch-admin-support-unread', applyUnreadEvent);
+    // Light safety net only when the live stream is down.
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, 12000);
-    const onFocus = () => void load();
+      if (!streamOpen && document.visibilityState === 'visible') void load();
+    }, 45000);
+    const onFocus = () => { if (!streamOpen) void load(); };
     window.addEventListener('focus', onFocus);
     return () => {
       active = false;
+      source?.close();
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('vouch-admin-support-unread', applyUnreadEvent);
     };
-  }, [location.pathname]);
+  }, []);
 
   const handleLogout = async () => {
     setSigningOut(true);
