@@ -13,7 +13,7 @@ import {
   cn,
 } from '../components/ui';
 import { buildQuery, useDebouncedValue, useResource } from '../lib/api';
-import { dateShort, money, timeAgo } from '../lib/format';
+import { dateShort, money, pct, timeAgo } from '../lib/format';
 import type { AdminRequest, RequestStatus } from '../lib/types';
 
 interface RequestsResponse {
@@ -110,12 +110,13 @@ export default function RequestsPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[820px] border-collapse text-left">
+                <table className="w-full min-w-[920px] border-collapse text-left">
                   <thead>
                     <tr className="border-b border-line bg-[var(--input-bg)]">
                       <th className="table-th">Request</th>
                       <th className="table-th">Borrower</th>
                       <th className="table-th">Amount</th>
+                      <th className="table-th">DTI</th>
                       <th className="table-th">Proposals</th>
                       <th className="table-th">Status</th>
                       <th className="table-th">Published</th>
@@ -149,6 +150,12 @@ export default function RequestsPage() {
                         <td className="table-td">
                           <p className="num text-[12.5px] font-extrabold text-fg">{money(request.amountCents)}</p>
                           <p className="text-[11px] font-medium text-faint">{request.termMonths} months</p>
+                        </td>
+                        <td className="table-td">
+                          <p className="num text-[12.5px] font-bold text-fg">
+                            {request.borrowerDtiBps == null ? '—' : pct(request.borrowerDtiBps, 1)}
+                          </p>
+                          <p className="text-[11px] font-medium text-faint">Debt / income</p>
                         </td>
                         <td className="table-td">
                           <p className="num text-[12.5px] font-bold text-fg">
@@ -192,7 +199,7 @@ export default function RequestsPage() {
                       <Avatar name={request.borrowerName} size={24} />
                       <span className="truncate">{request.borrowerName}</span>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 rounded-[6px] border border-line bg-[var(--input-bg)] p-2.5">
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-[6px] border border-line bg-[var(--input-bg)] p-2.5 sm:grid-cols-4">
                       <div>
                         <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-faint">Amount</p>
                         <p className="num mt-1 text-[12px] font-extrabold text-fg">{money(request.amountCents)}</p>
@@ -200,6 +207,12 @@ export default function RequestsPage() {
                       <div>
                         <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-faint">Term</p>
                         <p className="num mt-1 text-[12px] font-extrabold text-fg">{request.termMonths} mo</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-faint">DTI</p>
+                        <p className="num mt-1 text-[12px] font-extrabold text-fg">
+                          {request.borrowerDtiBps == null ? '—' : pct(request.borrowerDtiBps, 1)}
+                        </p>
                       </div>
                       <div>
                         <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-faint">Proposals</p>

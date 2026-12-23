@@ -55,6 +55,7 @@ export interface AdminRequest {
   borrowerId: number;
   borrowerName: string;
   borrowerEmail: string;
+  borrowerDtiBps: number | null;
   offersCount: number;
   liveOffersCount: number;
   docsCount: number;
