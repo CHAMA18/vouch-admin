@@ -290,6 +290,27 @@ export interface AdminDisputeMessage {
   id: number; authorRole: string; authorName: string; body: string; createdAt: string; mine?: boolean;
 }
 
+export interface AdminSupportConversation {
+  id: number; ref: string; subject: string; category: string; categoryLabel: string;
+  status: string; priority: string; contextPage: string;
+  rating: number | null; ratingComment: string;
+  lastMessageAt: string | null; lastMessagePreview: string; lastMessageRole: string | null;
+  closedAt: string | null; createdAt: string; updatedAt: string; unread: number;
+  userName?: string; userEmail?: string; userRole?: string; userId?: number; institutionName?: string;
+}
+
+export interface AdminSupportMessage {
+  id: number; conversationId: number; senderRole: 'user' | 'admin' | 'system';
+  senderName: string; body: string; mine: boolean; internal: boolean; createdAt: string;
+}
+
+export interface AdminSupportListResponse {
+  conversations: AdminSupportConversation[];
+  counts: { total: number; open: number; awaiting_user: number; resolved: number; closed: number };
+  unreadTotal: number;
+  query: { q: string; status: string; priority: string };
+}
+
 export interface GrowthStep {
   key: string; label: string; count: number; conversionFromPreviousBps: number | null; conversionFromSignupBps: number;
 }

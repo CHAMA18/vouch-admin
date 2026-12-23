@@ -10,6 +10,7 @@ import {
   HandCoins,
   IdCard,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
   MessageSquare,
@@ -30,6 +31,7 @@ import { useAdminAuth } from '../context/AdminAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { todayLabel } from '../lib/format';
+import { api } from '../lib/api';
 
 const MARKETPLACE_URL = 'https://vouch-seven-phi.vercel.app';
 const COLLAPSED_KEY = 'vouch-admin-sidebar-collapsed';
@@ -46,6 +48,7 @@ const NAV_GROUPS = [
       { to: '/identity', label: 'Identity checks', icon: IdCard },
       { to: '/users', label: 'Users', icon: Users },
       { to: '/disputes', label: 'Disputes', icon: MessageSquare },
+      { to: '/support', label: 'Support inbox', icon: LifeBuoy },
       { to: '/growth', label: 'Growth funnel', icon: TrendingUp },
     ],
   },
@@ -78,6 +81,7 @@ function sectionLabel(pathname: string): string {
   if (pathname.startsWith('/identity')) return 'Borrower identity checks';
   if (pathname.startsWith('/users')) return 'Users';
   if (pathname.startsWith('/disputes')) return 'Disputes';
+  if (pathname.startsWith('/support')) return 'Support inbox';
   if (pathname.startsWith('/growth')) return 'Growth funnel';
   if (pathname.startsWith('/privacy')) return 'Privacy requests';
   if (pathname.startsWith('/reliability')) return 'Reliability';
@@ -93,6 +97,28 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
   const navigate = useNavigate();
   const location = useLocation();
   const [signingOut, setSigningOut] = useState(false);
+  const [supportUnread, setSupportUnread] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const res = await api<{ unreadTotal: number }>('/api/admin/support-chat/unread');
+        if (active) setSupportUnread(Math.max(0, Number(res.unreadTotal) || 0));
+      } catch { /* keep the last known badge */ }
+    };
+    void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 12000);
+    const onFocus = () => void load();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [location.pathname]);
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -145,8 +171,19 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                     {!collapsed ? (
                       <>
                         <span className="truncate">{item.label}</span>
-                        {active ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#08120e]" aria-hidden="true" /> : null}
+                        {item.to === '/support' && supportUnread > 0 ? (
+                          <span
+                            className={`ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[10px] font-extrabold ${active ? 'bg-[#08120e] text-lime' : 'bg-coral text-ink'}`}
+                            aria-label={`${supportUnread} unread support ${supportUnread === 1 ? 'message' : 'messages'}`}
+                          >
+                            {supportUnread > 99 ? '99+' : supportUnread}
+                          </span>
+                        ) : active ? (
+                          <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#08120e]" aria-hidden="true" />
+                        ) : null}
                       </>
+                    ) : item.to === '/support' && supportUnread > 0 ? (
+                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-coral" aria-hidden="true" />
                     ) : null}
                   </Link>
                 );
