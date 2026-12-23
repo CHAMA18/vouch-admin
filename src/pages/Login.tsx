@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
+import { LoginBackdrop } from '../components/LoginBackdrop';
 import { Button, InlineNote } from '../components/ui';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -111,10 +112,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[1.04fr_0.96fr]">
       <section className="login-art relative hidden min-h-screen flex-col justify-between overflow-hidden p-10 lg:flex xl:p-14">
-        <div className="login-grid pointer-events-none absolute inset-0" aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-28 top-[18%] h-[420px] w-[420px] rounded-full border border-white/[0.07] drift-slow" aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-10 top-[28%] h-[240px] w-[240px] rounded-full border border-lime/20" aria-hidden="true" />
-        <div className="pointer-events-none absolute bottom-[-120px] left-[-90px] h-[360px] w-[360px] rounded-full bg-[#1a6b4c]/25 blur-3xl" aria-hidden="true" />
+        <LoginBackdrop />
 
         <div className="relative z-10">
           <Logo to="/login" tone="dark" />
