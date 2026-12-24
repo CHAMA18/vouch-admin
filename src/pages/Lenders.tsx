@@ -32,6 +32,7 @@ import {
 } from '../components/ui';
 import { useToast } from '../context/ToastContext';
 import { api, buildQuery, errorMessage, useDebouncedValue, useResource } from '../lib/api';
+import { LenderHealthPanel } from '../components/SystemOps';
 import { compactMoney, dateTime, money, pct, timeAgo } from '../lib/format';
 import type { AdminInstitution, AdminOffer } from '../lib/types';
 
@@ -300,6 +301,10 @@ export default function LendersPage() {
           </Button>
         }
       />
+
+      <div className="mb-4">
+        <LenderHealthPanel />
+      </div>
 
       {error && !data ? (
         <div className="card">

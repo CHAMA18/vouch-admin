@@ -47,13 +47,16 @@ function TargetChip({ entry }: { entry: AuditEntry }) {
 
 export default function AuditPage() {
   const [search, setSearch] = useState('');
+  const [action, setAction] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const debouncedSearch = useDebouncedValue(search);
-  const path = `/api/admin/audit${buildQuery({ q: debouncedSearch })}`;
+  const path = `/api/admin/audit${buildQuery({ q: debouncedSearch, action, from, to })}`;
   const { data, loading, error, refresh } = useResource<AuditResponse>(path);
 
   const entries = data?.entries ?? [];
   const total = data?.total ?? 0;
-  const hasSearch = Boolean(search.trim());
+  const hasSearch = Boolean(search.trim() || action.trim() || from || to);
 
   return (
     <div>
@@ -88,13 +91,22 @@ export default function AuditPage() {
               <span className="eyebrow text-faint">Operator activity</span>
               <Badge tone="neutral">{total.toLocaleString()} total</Badge>
             </div>
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Search operator, action, summary, target..."
-              aria-label="Search audit trail"
-              className="w-full sm:w-[330px]"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search operator, action, summary, target..."
+                aria-label="Search audit trail"
+                className="w-full sm:w-[280px]"
+              />
+              <input value={action} onChange={(event) => setAction(event.target.value)} placeholder="Action, e.g. admin.login" aria-label="Filter by action" className="input h-10 w-[180px] text-[11.5px]" />
+              <label className="flex items-center gap-1.5 text-[10.5px] font-bold text-muted">
+                From <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Filter from date" className="input h-10 text-[11.5px]" />
+              </label>
+              <label className="flex items-center gap-1.5 text-[10.5px] font-bold text-muted">
+                To <input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="Filter to date" className="input h-10 text-[11.5px]" />
+              </label>
+            </div>
           </div>
 
           {entries.length === 0 ? (
@@ -104,8 +116,8 @@ export default function AuditPage() {
                 title="No activity matches that search"
                 description="Try a different operator name, action, or target reference."
                 action={
-                  <Button variant="outline" size="sm" onClick={() => setSearch('')}>
-                    Clear search
+                  <Button variant="outline" size="sm" onClick={() => { setSearch(''); setAction(''); setFrom(''); setTo(''); }}>
+                    Clear filters
                   </Button>
                 }
               />

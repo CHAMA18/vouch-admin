@@ -3,6 +3,7 @@ import { Badge, Button, CardSkeleton, ErrorPanel, PageHeader } from '../componen
 import { useResource } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
 import type { AdminHealth } from '../lib/types';
+import { AlertOutboxPanel } from '../components/SystemOps';
 
 function statusTone(status: string): 'lime' | 'coral' | 'amber' | 'neutral' {
   if (status === 'sent' || status === 'passed') return 'lime';
@@ -128,6 +129,8 @@ export default function ReliabilityPage() {
               )}
             </section>
           </div>
+
+          <AlertOutboxPanel />
         </div>
       ) : null}
     </div>

@@ -32,6 +32,7 @@ import { useAdminAuth } from '../context/AdminAuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { api, errorMessage, useResource } from '../lib/api';
+import { BannerManagerPanel, FeatureFlagsPanel } from '../components/SystemOps';
 import { dateShort, timeAgo } from '../lib/format';
 import type { Admin } from '../lib/types';
 
@@ -222,6 +223,11 @@ export default function SettingsPage() {
         title="Settings"
         description="Manage your operator account, console access, and messages to the Vouch community."
       />
+
+      <div className="mb-4 grid gap-4 xl:grid-cols-2">
+        <FeatureFlagsPanel />
+        <BannerManagerPanel />
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_1fr]">
         <div className="space-y-4">

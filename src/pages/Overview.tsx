@@ -18,6 +18,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { AdminOpsPanel } from '../components/SystemOps';
 import {
   Avatar,
   Badge,
@@ -319,6 +320,10 @@ export default function OverviewPage() {
           delay={0.15}
         />
       </section>
+
+      <div className="mt-4">
+        <AdminOpsPanel />
+      </div>
 
       <section className="card-flat grid grid-cols-2 gap-px overflow-hidden bg-[var(--line)] sm:grid-cols-3 xl:grid-cols-6" aria-label="Marketplace at a glance">
         <MiniCell label="Borrowers" value={stats.borrowers.toLocaleString()} icon={<Users size={12} />} />
